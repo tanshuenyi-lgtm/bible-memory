@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="description" content="Memorize Bible verses with drag-and-drop, streaks, and custom packs">
+  <meta name="theme-color" content="#4f46e5">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Bible Memory - Verse Memorization</title>
+  
+  <link rel="manifest" href="data:application/json;base64,eyJuYW1lIjoiQmlibGUgTWVtb3J5IiwidGhlbWVfY29sb3IiOiIjNGY0NmU1In0=">
+  
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  
+  <style>
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overscroll-behavior: none;
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      75% { transform: translateX(5px); }
+    }
+    .animate-shake {
+      animation: shake 0.3s ease-in-out;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+    
+    // Simple icon components
+    const GripVertical = () => <span style={{display:'inline-block',width:'16px',opacity:0.5}}>⋮⋮</span>;
+    const Check = () => <span>✓</span>;
+    const RotateCcw = () => <span>↻</span>;
+    const Book = ({ className }) => <span className={className}>📖</span>;
+    const Clock = ({ className }) => <span className={className}>⏱</span>;
+    const Search = ({ className }) => <span className={className}>🔍</span>;
+    const ChevronDown = ({ className }) => <span className={className}>▼</span>;
+    
+    const BibleVerseMemory = () => {
+      // Bible database
+      const bibleDatabase = {
+        NIV: {
+          "Genesis 1:1": "In the beginning God created the heavens and the earth",
+          "Psalm 23:1": "The Lord is my shepherd I shall not want",
+          "Proverbs 3:5": "Trust in the Lord with all your heart and lean not on your own understanding",
+          "Proverbs 3:6": "In all your ways submit to him and he will make your paths straight",
+          "Proverbs 3:5-6": "Trust in the Lord with all your heart and lean not on your own understanding in all your ways submit to him and he will make your paths straight",
+          "Proverbs 15:18": "A hot tempered person stirs up conflict but the one who is patient calms a quarrel",
+          "Proverbs 25:15": "Through patience a ruler can be persuaded and a gentle tongue can break a bone",
+          "Isaiah 40:31": "But those who hope in the Lord will renew their strength They will soar on wings like eagles they will run and not grow weary they will walk and not be faint",
+          "Matthew 11:28": "Come to me all you who are weary and burdened and I will give you rest",
+          "Luke 18:29-30": "Truly I tell you Jesus said to them no one who has left home or wife or brothers or sisters or parents or children for the sake of the kingdom of God will fail to receive many times as much in this age and in the age to come eternal life",
+          "John 3:16": "For God so loved the world that he gave his one and only Son that whoever believes in him shall not perish but have eternal life",
+          "John 16:24": "Until now you have not asked for anything in my name Ask and you will receive and your joy will be complete",
+          "John 16:33": "I have told you these things so that in me you may have peace In this world you will have trouble But take heart I have overcome the world",
+          "Romans 8:28": "And we know that in all things God works for the good of those who love him who have been called according to his purpose",
+          "Galatians 6:9": "Let us not become weary in doing good for at the proper time we will reap a harvest if we do not give up",
+          "Philippians 4:13": "I can do all this through him who gives me strength",
+          "Hebrews 12:1": "Therefore since we are surrounded by such a great cloud of witnesses let us throw off everything that hinders and the sin that so easily entangles And let us run with perseverance the race marked out for us",
+          "James 1:2-4": "Consider it pure joy my brothers and sisters whenever you face trials of many kinds because you know that the testing of your faith produces perseverance Let perseverance finish its work so that you may be mature and complete not lacking anything"
+        },
+        CUV: {
+          "创世记 1:1": "起初神创造天地",
+          "诗篇 23:1": "耶和华是我的牧者我必不至缺乏",
+          "箴言 3:5": "你要专心仰赖耶和华不可倚靠自己的聪明",
+          "箴言 3:6": "在你一切所行的事上都要认定他他必指引你的路",
+          "箴言 3:5-6": "你要专心仰赖耶和华不可倚靠自己的聪明在你一切所行的事上都要认定他他必指引你的路",
+          "箴言 15:18": "暴怒的人挑启争端忍怒的人止息纷争",
+          "箴言 25:15": "恒常忍耐可以劝动君王柔和的舌头能折断骨头",
+          "以赛亚书 40:31": "但那等候耶和华的必从新得力他们必如鹰展翅上腾他们奔跑却不困倦行走却不疲乏",
+          "马太福音 11:28": "凡劳苦担重担的人可以到我这里来我就使你们得安息",
+          "路加福音 18:29-30": "耶稣说我实在告诉你们人为神的国撇下房屋或是妻子弟兄父母儿女没有在今世不得百倍在来世不得永生的",
+          "约翰福音 3:16": "神爱世人甚至将他的独生子赐给他们叫一切信他的不至灭亡反得永生",
+          "约翰福音 16:24": "向来你们没有奉我的名求什么如今你们求就必得着叫你们的喜乐可以满足",
+          "约翰福音 16:33": "我将这些事告诉你们是要叫你们在我里面有平安在世上你们有苦难但你们可以放心我已经胜了世界",
+          "罗马书 8:28": "我们晓得万事都互相效力叫爱神的人得益处就是按他旨意被召的人",
+          "加拉太书 6:9": "我们行善不可丧志若不灰心到了时候就要收成",
+          "腓立比书 4:13": "我靠着那加给我力量的凡事都能作",
+          "希伯来书 12:1": "我们既有这许多的见证人如同云彩围着我们就当放下各样的重担脱去容易缠累我们的罪存心忍耐奔那摆在我们前头的路程",
+          "雅各书 1:2-4": "我的弟兄们你们落在百般试炼中都要以为大喜乐因为知道你们的信心经过试验就生忍耐但忍耐也当成功使你们成全完备毫无缺欠"
+        }
+      };
+      
+      // Memory packs
+      const memoryPacks = [
+        {
+          id: "perseverance",
+          name: "Perseverance & Hope",
+          description: "Verses about endurance and trusting God",
+          verses: [
+            "Romans 8:28", "Luke 18:29-30", "Matthew 11:28", "John 16:33",
+            "James 1:2-4", "John 16:24", "Proverbs 25:15", "Proverbs 15:18",
+            "Galatians 6:9", "Hebrews 12:1", "Isaiah 40:31", "Proverbs 3:5-6"
+          ]
+        }
+      ];
+      
+      const [currentVerseIndex, setCurrentVerseIndex] = useState(0);
+      const [wordPool, setWordPool] = useState([]);
+      const [placedWords, setPlacedWords] = useState([]);
+      const [draggedWord, setDraggedWord] = useState(null);
+      const [dropTargetIndex, setDropTargetIndex] = useState(null);
+      const [isComplete, setIsComplete] = useState(null);
+      const [timer, setTimer] = useState(0);
+      const [isTimerRunning, setIsTimerRunning] = useState(false);
+      const [completionTime, setCompletionTime] = useState(null);
+      const [selectedPack, setSelectedPack] = useState("perseverance");
+      const [selectedVersion, setSelectedVersion] = useState("NIV");
+      const [customPacks, setCustomPacks] = useState([]);
+      const [currentStreak, setCurrentStreak] = useState(0);
+      const [maxStreak, setMaxStreak] = useState(0);
+      const [streakBroken, setStreakBroken] = useState(false);
+      const timerRef = useRef(null);
+      
+      const allPacks = [...memoryPacks, ...customPacks];
+      const currentPack = allPacks.find(p => p.id === selectedPack) || memoryPacks[0];
+      const currentPackVerses = currentPack.verses.map(ref => ({
+        reference: ref,
+        text: bibleDatabase[selectedVersion][ref] || "Verse not available"
+      }));
+      
+      const currentVerse = currentPackVerses[currentVerseIndex];
+      const reference = currentVerse.reference;
+      
+      useEffect(() => {
+        resetVerse();
+      }, [currentVerseIndex, selectedVersion]);
+      
+      useEffect(() => {
+        if (isTimerRunning) {
+          timerRef.current = setInterval(() => {
+            setTimer(prev => prev + 1);
+          }, 1000);
+        } else {
+          if (timerRef.current) {
+            clearInterval(timerRef.current);
+          }
+        }
+        return () => {
+          if (timerRef.current) {
+            clearInterval(timerRef.current);
+          }
+        };
+      }, [isTimerRunning]);
+      
+      const resetVerse = () => {
+        if (!currentVerse || !currentVerse.text) return;
+        
+        let words;
+        if (selectedVersion === 'CUV') {
+          words = currentVerse.text.split('').filter(char => char.trim() !== '');
+        } else {
+          words = currentVerse.text.split(' ');
+        }
+        
+        const shuffled = [...words].sort(() => Math.random() - 0.5);
+        setWordPool(shuffled.map((word, index) => ({ id: \`word-\${index}-\${Date.now()}\`, word })));
+        setPlacedWords([]);
+        setIsComplete(null);
+        setTimer(0);
+        setIsTimerRunning(false);
+        setCompletionTime(null);
+        setDropTargetIndex(null);
+        setCurrentStreak(0);
+        setStreakBroken(false);
+      };
+      
+      const startTimer = () => {
+        if (!isTimerRunning && placedWords.length === 0) {
+          setIsTimerRunning(true);
+        }
+      };
+      
+      const checkWordCorrectness = (word, position) => {
+        let correctSequence;
+        if (selectedVersion === 'CUV') {
+          correctSequence = currentVerse.text.split('').filter(char => char.trim() !== '');
+        } else {
+          correctSequence = currentVerse.text.split(' ');
+        }
+        
+        if (selectedVersion === 'NIV') {
+          const wordText = word.word;
+          let expectedOccurrences = 0;
+          for (let i = 0; i <= position; i++) {
+            if (correctSequence[i] === wordText) {
+              expectedOccurrences++;
+            }
+          }
+          const currentOccurrences = placedWords.slice(0, position).filter(w => w.word === wordText).length + 1;
+          return correctSequence[position] === wordText && currentOccurrences === expectedOccurrences;
+        } else {
+          return correctSequence[position] === word.word;
+        }
+      };
+      
+      const handleWordClick = (word, source) => {
+        startTimer();
+        
+        if (source === 'pool') {
+          const newPlacedWords = [...placedWords, word];
+          const isCorrect = checkWordCorrectness(word, newPlacedWords.length - 1);
+          
+          if (isCorrect) {
+            setCurrentStreak(prev => prev + 1);
+            setMaxStreak(prev => Math.max(prev, currentStreak + 1));
+            setStreakBroken(false);
+          } else {
+            setStreakBroken(true);
+            setCurrentStreak(0);
+          }
+          
+          setPlacedWords(newPlacedWords);
+          setWordPool(wordPool.filter(w => w.id !== word.id));
+        } else if (source === 'placed') {
+          setPlacedWords(placedWords.filter(w => w.id !== word.id));
+          setWordPool([...wordPool, word]);
+          setStreakBroken(true);
+          setCurrentStreak(0);
+        }
+      };
+      
+      const handleDragStart = (e, word, source) => {
+        setDraggedWord({ ...word, source });
+        e.dataTransfer.effectAllowed = 'move';
+        setTimeout(() => {
+          e.target.style.opacity = '0.5';
+        }, 0);
+      };
+      
+      const handleDragEnd = (e) => {
+        e.target.style.opacity = '1';
+        setDropTargetIndex(null);
+      };
+      
+      const handleDragOver = (e, index = null) => {
+        e.preventDefault();
+        e.stopPropagation();
+        e.dataTransfer.dropEffect = 'move';
+        if (index !== null && index !== dropTargetIndex) {
+          setDropTargetIndex(index);
+        }
+      };
+      
+      const handleDropToPlaced = (e, targetIndex = null) => {
+        e.preventDefault();
+        if (!draggedWord) return;
+        
+        startTimer();
+        
+        if (draggedWord.source === 'pool') {
+          const newPlacedWords = [...placedWords];
+          const insertIndex = targetIndex !== null ? targetIndex : placedWords.length;
+          newPlacedWords.splice(insertIndex, 0, draggedWord);
+          
+          const isCorrect = checkWordCorrectness(draggedWord, insertIndex);
+          
+          if (isCorrect) {
+            setCurrentStreak(prev => prev + 1);
+            setMaxStreak(prev => Math.max(prev, currentStreak + 1));
+            setStreakBroken(false);
+          } else {
+            setStreakBroken(true);
+            setCurrentStreak(0);
+          }
+          
+          setPlacedWords(newPlacedWords);
+          setWordPool(wordPool.filter(w => w.id !== draggedWord.id));
+        } else if (draggedWord.source === 'placed') {
+          const newPlacedWords = placedWords.filter(w => w.id !== draggedWord.id);
+          if (targetIndex !== null) {
+            const adjustedIndex = targetIndex > placedWords.findIndex(w => w.id === draggedWord.id) 
+              ? targetIndex - 1 
+              : targetIndex;
+            newPlacedWords.splice(adjustedIndex, 0, draggedWord);
+          } else {
+            newPlacedWords.push(draggedWord);
+          }
+          setPlacedWords(newPlacedWords);
+          setStreakBroken(true);
+          setCurrentStreak(0);
+        }
+        setDraggedWord(null);
+        setDropTargetIndex(null);
+      };
+      
+      const handleDropToPool = (e) => {
+        e.preventDefault();
+        if (!draggedWord) return;
+        
+        if (draggedWord.source === 'placed') {
+          setWordPool([...wordPool, draggedWord]);
+          setPlacedWords(placedWords.filter(w => w.id !== draggedWord.id));
+          setStreakBroken(true);
+          setCurrentStreak(0);
+        }
+        setDraggedWord(null);
+        setDropTargetIndex(null);
+      };
+      
+      const checkAnswer = () => {
+        let userAnswer, correctAnswer;
+        
+        if (selectedVersion === 'CUV') {
+          userAnswer = placedWords.map(w => w.word).join('');
+          correctAnswer = currentVerse.text.replace(/\s/g, '');
+        } else {
+          userAnswer = placedWords.map(w => w.word).join(' ');
+          correctAnswer = currentVerse.text;
+        }
+        
+        const correct = userAnswer === correctAnswer;
+        setIsComplete(correct);
+        
+        if (correct) {
+          setIsTimerRunning(false);
+          setCompletionTime(timer);
+        }
+      };
+      
+      const nextVerse = () => {
+        setCurrentVerseIndex((currentVerseIndex + 1) % currentPackVerses.length);
+      };
+      
+      const formatTime = (seconds) => {
+        const mins = Math.floor(seconds / 60);
+        const secs = seconds % 60;
+        return \`\${mins}:\${secs.toString().padStart(2, '0')}\`;
+      };
+      
+      const allWordsPlaced = wordPool.length === 0;
+      
+      return (
+        <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
+          <style>{\`
+            @keyframes shake {
+              0%, 100% { transform: translateX(0); }
+              25% { transform: translateX(-5px); }
+              75% { transform: translateX(5px); }
+            }
+            .animate-shake {
+              animation: shake 0.3s ease-in-out;
+            }
+          \`}</style>
+          <div className="max-w-2xl mx-auto">
+            <div className="bg-white rounded-2xl shadow-xl p-6 mb-4">
+              <div className="flex items-center justify-between mb-6">
+                <div className="flex items-center gap-2">
+                  <Book className="w-6 h-6 text-indigo-600" />
+                  <h1 className="text-2xl font-bold text-gray-800">Bible Memory</h1>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className={\`flex items-center gap-2 px-3 py-2 rounded-lg transition-all \${
+                    streakBroken ? 'bg-red-50 animate-shake' : currentStreak > 0 ? 'bg-green-50' : 'bg-gray-50'
+                  }\`}>
+                    <span className={\`text-2xl \${
+                      streakBroken ? '' : currentStreak > 0 ? 'animate-bounce' : ''
+                    }\`}>
+                      {streakBroken ? '💔' : currentStreak > 0 ? '🔥' : '⭐'}
+                    </span>
+                    <div className="text-center">
+                      <div className={\`font-bold text-lg \${
+                        streakBroken ? 'text-red-600' : currentStreak > 0 ? 'text-green-600' : 'text-gray-600'
+                      }\`}>
+                        {currentStreak}
+                      </div>
+                      <div className="text-xs text-gray-500">streak</div>
+                    </div>
+                    {maxStreak > 0 && (
+                      <div className="text-center border-l pl-2 ml-2 border-gray-300">
+                        <div className="font-semibold text-sm text-purple-600">{maxStreak}</div>
+                        <div className="text-xs text-gray-500">best</div>
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 px-3 py-2 bg-blue-50 rounded-lg">
+                    <Clock className="w-5 h-5 text-blue-600" />
+                    <span className="font-mono font-semibold text-blue-900">
+                      {formatTime(timer)}
+                    </span>
+                  </div>
+                  <button
+                    onClick={resetVerse}
+                    className="flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                    Reset
+                  </button>
+                </div>
+              </div>
+              
+              <div className="mb-4 grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-sm font-semibold text-gray-600 mb-2">Memory Pack</label>
+                  <select
+                    value={selectedPack}
+                    onChange={(e) => {
+                      setSelectedPack(e.target.value);
+                      setCurrentVerseIndex(0);
+                    }}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  >
+                    {allPacks.map(pack => (
+                      <option key={pack.id} value={pack.id}>
+                        {pack.name} ({pack.verses.length})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-gray-600 mb-2">Bible Version</label>
+                  <select
+                    value={selectedVersion}
+                    onChange={(e) => {
+                      setSelectedVersion(e.target.value);
+                      setCurrentVerseIndex(0);
+                    }}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  >
+                    <option value="NIV">NIV (English)</option>
+                    <option value="CUV">和合本 (Chinese)</option>
+                  </select>
+                </div>
+              </div>
+              
+              <div className="mb-4 bg-indigo-50 border-l-4 border-indigo-600 p-4 rounded">
+                <p className="text-indigo-900 font-semibold">{reference}</p>
+                <p className="text-sm text-indigo-600 mt-1">({currentVerseIndex + 1}/{currentPackVerses.length})</p>
+              </div>
+              
+              <div className="mb-6">
+                <h2 className="text-sm font-semibold text-gray-600 mb-3 uppercase tracking-wide">
+                  Build the verse:
+                </h2>
+                <div
+                  onDragOver={(e) => handleDragOver(e)}
+                  onDrop={(e) => handleDropToPlaced(e)}
+                  className={\`min-h-32 bg-gray-50 border-2 rounded-lg p-4 transition-colors \${
+                    draggedWord ? 'border-solid border-indigo-400 bg-indigo-50' : 'border-dashed border-gray-300'
+                  }\`}
+                >
+                  {placedWords.length === 0 ? (
+                    <p className="text-gray-400 text-center italic">Drag or click words to build the verse</p>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      {placedWords.map((word, index) => (
+                        <React.Fragment key={word.id}>
+                          {dropTargetIndex === index && draggedWord && draggedWord.id !== word.id && (
+                            <div className="w-1 h-10 bg-indigo-500 rounded-full shadow-lg" />
+                          )}
+                          <div
+                            draggable
+                            onDragStart={(e) => handleDragStart(e, word, 'placed')}
+                            onDragEnd={handleDragEnd}
+                            onDragOver={(e) => {
+                              e.stopPropagation();
+                              handleDragOver(e, index);
+                            }}
+                            onDrop={(e) => {
+                              e.stopPropagation();
+                              handleDropToPlaced(e, index);
+                            }}
+                            onClick={() => handleWordClick(word, 'placed')}
+                            className="px-3 py-2 bg-indigo-600 text-white rounded-lg cursor-move hover:bg-indigo-700 active:scale-95 transition-all flex items-center gap-1 shadow select-none touch-none"
+                            style={{ userSelect: 'none', WebkitUserSelect: 'none' }}
+                          >
+                            <GripVertical className="w-4 h-4 pointer-events-none" />
+                            <span className="pointer-events-none">{word.word}</span>
+                          </div>
+                        </React.Fragment>
+                      ))}
+                      {dropTargetIndex === placedWords.length && draggedWord && (
+                        <div className="w-1 h-10 bg-indigo-500 rounded-full shadow-lg" />
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+              
+              <div className="mb-6">
+                <h2 className="text-sm font-semibold text-gray-600 mb-3 uppercase tracking-wide">
+                  Word Pool:
+                </h2>
+                <div
+                  onDragOver={(e) => handleDragOver(e)}
+                  onDrop={handleDropToPool}
+                  className={\`min-h-24 bg-amber-50 border-2 rounded-lg p-4 transition-colors \${
+                    draggedWord && draggedWord.source === 'placed' ? 'border-solid border-amber-400' : 'border-dashed border-amber-300'
+                  }\`}
+                >
+                  {wordPool.length === 0 ? (
+                    <p className="text-amber-600 text-center italic">All words used!</p>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      {wordPool.map((word) => (
+                        <div
+                          key={word.id}
+                          draggable
+                          onDragStart={(e) => handleDragStart(e, word, 'pool')}
+                          onDragEnd={handleDragEnd}
+                          onClick={() => handleWordClick(word, 'pool')}
+                          className="px-3 py-2 bg-amber-100 text-amber-900 rounded-lg cursor-move hover:bg-amber-200 active:scale-95 transition-all flex items-center gap-1 border border-amber-300 select-none touch-none"
+                          style={{ userSelect: 'none', WebkitUserSelect: 'none' }}
+                        >
+                          <GripVertical className="w-4 h-4 pointer-events-none" />
+                          <span className="pointer-events-none">{word.word}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+              
+              {allWordsPlaced && (
+                <button
+                  onClick={checkAnswer}
+                  className="w-full py-3 bg-green-600 hover:bg-green-700 text-white font-semibold rounded-lg transition-colors flex items-center justify-center gap-2 mb-4"
+                >
+                  <Check className="w-5 h-5" />
+                  Check Answer
+                </button>
+              )}
+              
+              {isComplete !== null && allWordsPlaced && (
+                <div className={\`p-4 rounded-lg mb-4 \${isComplete ? 'bg-green-100 border-2 border-green-500' : 'bg-red-100 border-2 border-red-500'}\`}>
+                  {isComplete ? (
+                    <div>
+                      <p className="text-green-800 font-semibold mb-2">
+                        🎉 Perfect! You completed it in {formatTime(completionTime)}!
+                      </p>
+                      <button
+                        onClick={nextVerse}
+                        className="mt-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors"
+                      >
+                        Next Verse
+                      </button>
+                    </div>
+                  ) : (
+                    <div>
+                      <p className="text-red-800 font-semibold mb-2">Not quite right. Try again!</p>
+                      <p className="text-red-700 text-sm">
+                        Hint: Check the word order carefully
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+            
+            <div className="bg-white rounded-lg p-4 text-center text-sm text-gray-600">
+              <p>Click or drag words to memorize • Build streaks by placing words correctly! 🔥</p>
+              <p className="text-xs text-gray-500 mt-1">
+                {currentPack.name} • {selectedVersion === 'NIV' ? 'NIV (English)' : '和合本 (Chinese)'} • {currentPackVerses.length} verses
+              </p>
+            </div>
+          </div>
+        </div>
+      );
+    };
+    
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<BibleVerseMemory />);
+  </script>
+</body>
+</html>
